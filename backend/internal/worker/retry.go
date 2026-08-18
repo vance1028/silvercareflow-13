@@ -46,7 +46,13 @@ func RunWithRetry(ctx context.Context, policy RetryPolicy, operation func(contex
 		if attempt == policy.Attempts {
 			break
 		}
-		time.Sleep(policy.Delay(attempt))
+		timer := time.NewTimer(policy.Delay(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
 	return fmt.Errorf("operation failed after %d attempts: %w", policy.Attempts, last)
 }
